@@ -7,6 +7,7 @@ import { roleColours, WORKSPACE_INFO_LIMIT, type AppState, type Finding, type Li
 import { LINK_LABEL_LIMIT, LINK_LIMIT, LINK_URL_LIMIT, linkProblem } from './links'
 import { emptyTagRegistry, ITEM_TAG_LIMIT, itemTagsProblem, registryProblem, tagNameProblem } from './tags'
 import { migrateTiling, tileIds, type Tile, type Tiling } from './tiling'
+import { storedThread } from './threads'
 import { defaultWorkspaceChord, validWorkspaceChord } from './workspace'
 
 const paneId = z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)
@@ -69,6 +70,7 @@ const findingBase = {
   exportedAt: z.iso.datetime().optional(),
   archivedAt: z.iso.datetime().optional(),
   ...findingAgentFields,
+  thread: storedThread,
   paneSnapshot: z.object({ id: paneId, label: z.string().max(120), context: z.string().max(20000), sessionName: name.optional() }).optional()
 }
 const legacyElementFinding = selectionSchema.extend({

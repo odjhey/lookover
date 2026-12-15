@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { pageUrl } from './logic'
+import { threadActions } from './agent-types'
 
 export const agentCursorSchema = z.number().int().nonnegative()
 const requestId = z.uuid()
@@ -27,7 +28,7 @@ export const findingAgentFields = {
   resolution: z.object({ agent: agentIdentitySchema, at, reply: agentReplySchema, link: agentLinkSchema.optional() }).optional(),
   history: z.array(z.object({
     sequence: agentCursorSchema.positive(), at, actor: findingActorSchema,
-    action: z.enum(['read', 'send', 'take', 'release', 'resolve', 'archive', ...reviewerFindingActionSchema.options]),
+    action: z.enum(['read', 'send', 'take', 'release', 'resolve', 'archive', ...reviewerFindingActionSchema.options, ...threadActions]),
     before: findingStateSchema, after: findingStateSchema,
     reply: agentReplySchema.optional(), link: agentLinkSchema.optional()
   })).optional()

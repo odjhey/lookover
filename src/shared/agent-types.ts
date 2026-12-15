@@ -1,3 +1,5 @@
+import type { ThreadEntry } from './threads'
+
 export type AgentScope = { kind: 'workspace' | 'folder'; id: string }
 export type AgentPermission = 'read' | 'manage'
 export interface AgentIdentity { id: string; name: string; program: string }
@@ -37,12 +39,14 @@ export type FindingStage = 'unsent' | 'sent' | 'taken' | 'resolved'
 export interface FindingState { stage: FindingStage; archived: boolean }
 export type FindingActor = { kind: 'reviewer' } | { kind: 'agent'; agent: AgentIdentity }
 export type ReviewerFindingAction = 'reopen' | 'takeBack' | 'restore'
+export const threadActions = ['comment', 'question', 'answer', 'changeAnswer'] as const
+export type ThreadAction = typeof threadActions[number]
 export interface FindingResolution { agent: AgentIdentity; reply: string; link?: string; at: string }
 export interface FindingEvent {
   sequence: number
   at: string
   actor: FindingActor
-  action: 'read' | 'send' | 'take' | 'release' | 'resolve' | 'archive' | ReviewerFindingAction
+  action: 'read' | 'send' | 'take' | 'release' | 'resolve' | 'archive' | ReviewerFindingAction | ThreadAction
   before: FindingState
   after: FindingState
   reply?: string
@@ -51,7 +55,9 @@ export interface FindingEvent {
 export interface NoteConflictChoice { sequence: number; action: 'keep' | 'reopen' }
 
 export type FindingChange =
-  | { action: Exclude<FindingEvent['action'], 'resolve'> }
+  | { action: Exclude<FindingEvent['action'], 'resolve' | 'read' | ThreadAction> }
+  | { action: 'read'; includeThread?: boolean }
+  | { action: ThreadAction; thread: ThreadEntry[] }
   | { action: 'resolve'; reply: string; link?: string }
 export interface FindingAgentFields {
   sentAt?: string

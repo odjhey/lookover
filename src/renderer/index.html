@@ -19,7 +19,7 @@
       <button id="open-navigator" aria-haspopup="dialog" title="Browse workspaces, panes and findings">Navigator</button>
       <button id="agent-chip" popovertarget="agent-popover" aria-controls="agent-popover" aria-expanded="false" hidden></button>
       <button id="toggle-toolbars" aria-label="Hide pane toolbars">Toolbars</button>
-      <button id="toggle-findings" aria-label="Hide findings">Findings <span id="findings-toggle-count" class="count">0</span></button>
+      <button id="toggle-findings" aria-label="Hide findings" aria-describedby="findings-waiting-count">Findings <span id="findings-toggle-count" class="count">0</span> <span id="findings-waiting-count" class="thread-waiting" hidden></span></button>
       <button id="app-more" aria-label="More app options" aria-expanded="false" popovertarget="app-menu">⋯</button>
     </nav>
     <div id="app-menu" class="popup-menu" popover>
@@ -66,6 +66,7 @@
           <select id="filter-pane" aria-label="Pane / role"><option value="">All panes</option></select>
           <select id="filter-kind" aria-label="Kind"><option value="all">All kinds</option><option value="element">Element</option><option value="general">General note</option></select>
         </div>
+        <label class="thread-filter"><input id="filter-needs-answer" type="checkbox"> Needs my answer</label>
         <div class="tag-filter-row">
           <button id="filter-tags" type="button" aria-haspopup="dialog">Filter by tag</button>
           <select id="filter-sort" aria-label="Sort findings"><option value="">Newest first</option></select>

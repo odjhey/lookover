@@ -4,13 +4,14 @@ A small desktop workspace for reviewing live web pages with coding agents.
 
 - Arrange live panes with splits, drag-and-drop, and Columns, Grid and Focus presets. Use named sessions to share a sign-in across panes or keep cookies and site storage separate.
 - Keep pane layouts, bookmarks, project info and findings in named workspaces and nested folders. Switch from the workspace name without reloading open pages.
-- Share a workspace or folder as a `.lookover` file. Preview before importing; browser sessions start signed out, and findings and screenshots are opt-in.
+- Share a workspace or folder as a `.lookover` file. Preview before importing; browser sessions start signed out, findings and screenshots are opt-in, and finding threads stay behind.
 - Click an element to capture page context, a selector and an outlined screenshot, then annotate it in a note box beside the element.
 - Add general notes, filter and select findings, then batch-copy Markdown or export JSON, Markdown and PNGs for a workspace or folder.
 - Tag findings, panes and workspaces with plain or namespaced tags such as `flaky` or `severity:high`. Exclusive namespaces keep one value per item. Filter and sort by tag; hand-offs and agent reads include tag names.
 - Add links to findings and general notes, such as the GitHub pull request or Linear issue made for them. GitHub and Linear URLs show short labels like `owner/repo#123` and `ABC-123`; click a link to open it in your browser, or right-click to open it in a pane in the finding's session. Hand-offs and agent reads include the links.
 - Browse every folder, workspace, pane and finding in the **Navigator** tree, with counts, status and tag filters, and a large detail card that offers the findings rail's actions. Open pages stay live underneath.
 - Connect a local coding agent to one workspace or folder, and review what it reads or changes in finding history.
+- Discuss findings in threads. Agents with **Read and manage** can comment and ask questions. Answer on the finding card or in the **Navigator**. **Needs my answer** shows what is still waiting. Finding copies and batch exports include the discussion.
 - Resize tiles, park panes offscreen without reloading, and maximise a pane without losing the layout behind it.
 - Use zen mode for more page space while keeping Pick and findings actions within reach. App-wide keyboard shortcuts are optional and off by default.
 - Enable Workspace mode separately to arrange live panes with vim-style keys. Cmd/Ctrl+J (rebindable) or F6 enters; Space opens the workspace switcher, `?` opens the key map, `g` jumps to a pane, and Esc returns to the page. Element picking by letter is another opt-in.
@@ -54,6 +55,9 @@ bun run lookover show "$FINDING_ID" --png
 bun run lookover workspace-info
 bun run lookover take "$FINDING_ID"
 bun run lookover resolve "$FINDING_ID" --reply "Fixed the example form" --link https://app.example.test/issues/42
+bun run lookover comment "$FINDING_ID" --text "The banner is ready for review."
+bun run lookover ask "$FINDING_ID" --type yes-no --text "Keep the banner after saving?"
+bun run lookover list --answered-since-read
 bun run lookover activity --cursor 0
 ```
 
@@ -73,7 +77,7 @@ The app has **no telemetry and makes no outbound network calls of its own**; the
 
 Sensitive paths skip screenshots and element text/attributes by default, including login, MFA and recovery pages. Other captures and copied/exported content can still contain private application data: review it before sharing. Removing a pane or workspace does not erase its browser data. Removing an unused session does, unless another workspace still references that session. Deleting a finding does not delete previous exports. To erase everything, quit the app and remove its data directory.
 
-An approved agent receives only in-scope findings and workspace info. Finding data includes reviewer notes, selected capture context, saved PNGs, state and activity. Agents can read workspace info but cannot edit it. They cannot access live pages, cookies, site storage or browser sessions. Finding fields omit input values. Screenshots, including older captures, are sent unmasked and can show anything visible on the page, including typed values. Sensitive-path findings are shared without page details or imagery. An agent can retain what it receives, so approve only trusted local clients.
+An approved agent receives only in-scope findings and workspace info. Finding data includes reviewer notes, threads, selected capture context, saved PNGs, state and activity. Agents can read workspace info but cannot edit it. They cannot access live pages, cookies, site storage or browser sessions. Finding fields omit input values. Screenshots, including older captures, are sent unmasked and can show anything visible on the page, including typed values. Sensitive-path findings are shared without page details or imagery, but still include anything you or an agent wrote. An agent can retain what it receives, so approve only trusted local clients.
 
 For disposable development or packaged-app runs, set `REVIEW_USER_DATA` to an absolute temporary directory. Never share one directory between running instances. This is a clean product-name cutover; existing development data under the old app name is not moved automatically.
 

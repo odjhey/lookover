@@ -58,7 +58,7 @@ Each workspace lists its panes with their findings. **Workspace notes** holds ge
 
 **Details.** Click an item to see it on the right:
 
-- A finding shows its full note, a large screenshot (click it for full size), page title, URL, selector, text, attributes, tags, links, status, agent replies and history. Findings on sensitive paths show none of the page text, attributes or screenshot. The actions are the same as on the rail card: **Locate**, **Copy**, **Tags…**, **Add link…**, **Archive**, **Edit note**, **Delete**, **Restore**, **Reopen** and **Take back**.
+- A finding shows its full note, a large screenshot (click it for full size), page title, URL, selector, text, attributes, tags, links, status, thread, agent replies and history. Findings on sensitive paths show none of the page text, attributes or screenshot. Use the same actions as the rail card, including replying in the thread and answering questions.
 - A pane shows its session and colour, context, start URL, current URL when it is running, tags and its findings. Click a finding in the list to select it.
 - A workspace or folder shows its info, tags and finding counts, with **Open workspace**, **View findings**, **Info…** and **Tags…**.
 
@@ -70,9 +70,9 @@ With the tree focused, the arrow keys move and expand, Home and End jump to the 
 
 Open the **Library** and choose **⋯ → Export…** next to a workspace or folder. The file includes pane setup, start URLs, layout, parked panes, saved links, workspace Info, workspace and pane tags, and session names and colours. Exporting a folder also includes its subfolders and workspaces. Leave **Include findings and screenshots** unchecked for a plain JSON `.lookover` file. Check it to include findings, including archived ones, with their tags and links, and available captures in a ZIP with the same extension. Sensitive-path findings have no screenshot or element text and attributes. Page addresses are written as stored, including queries and fragments, so an imported finding can still be located. Tags are written by name, and the file defines only the tags its items use. Workspace file export does not mark anything Sent.
 
-The app never includes logins, partition keys, cookies, site storage, HTTP authentication, wake URLs, agent state or app-managed file paths. Pane context, workspace Info and notes are exported as written. Review those fields, page addresses and any included screenshots before sharing.
+The app never includes finding threads, logins, partition keys, cookies, site storage, HTTP authentication, wake URLs, agent state, finding history or app-managed file paths. Pane context, workspace Info and notes are exported as written. Review those fields, page addresses and any included screenshots before sharing.
 
-To import, choose **Import…** in the Library toolbar, or **Import into this folder…** from a folder's menu. Pick a file, check the preview, choose the destination folder and click **Import**. The preview counts tags and links with the other contents. Nothing is added until you confirm. Imported folders and workspaces are new copies; a name already in use gets a suffix such as ` 2`. Workspaces stay closed until you open them, and their sessions start signed out. Imported findings start unsent and keep their active or archived status.
+To import, choose **Import…** in the Library toolbar, or **Import into this folder…** from a folder's menu. Pick a file, check the preview, choose the destination folder and click **Import**. The preview counts tags and links with the other contents. Nothing is added until you confirm. Imported folders and workspaces are new copies; a name already in use gets a suffix such as ` 2`. Workspaces stay closed until you open them, and their sessions start signed out. Imported findings start unsent, with no thread, and keep their active or archived status.
 
 Imported tags merge with yours by name, ignoring case. Your existing tags and namespaces keep their colours and exclusivity; missing ones are added with the file's settings. If one of your namespaces is exclusive and an imported item has more than one of its values, the item keeps the first one. The preview lists each tag that will not be imported, under **Not imported**, with the item that loses it.
 
@@ -119,6 +119,18 @@ Attach the pull request, issue or document a finding relates to. Click **Add lin
 **Agent links.** When an agent resolves a finding with a link, it appears among the chips as **Agent: …** with a dashed amber outline. Clicking it asks before opening it in your system browser. You cannot remove it, and agents cannot add, change or remove your links.
 
 **Hand-offs and agents.** Card **Copy**, **Copy for agent** and Markdown **Export** list each finding's links under `Links:` with the label or short label and the URL. JSON exports, `get_finding`, `list_findings` and the CLI's `show` and `list` include a `links` array of `{url, label?, shortLabel?}`. Link IDs are never included.
+
+## Finding threads
+
+Use **Add comment** on any finding card, including a general note. Use **Reply** on an entry to quote it. The thread shows the author and time, with recent entries and any unanswered questions visible. Click **Show all** for older entries. Comments are plain text. Lookover does not open links in them.
+
+Agents with **Read and manage** can comment and ask questions without taking the finding. Pick an option or type an answer, then click **Post answer**. An agent can mark one single-choice option **Recommended**. Every choice question, including yes/no, offers **Other…**; on a multiple-choice question you can select both options and Other. **Change answer** edits your answer in place until any approved agent reads it through `get_finding` or `lookover show`. After that, your change becomes a new answer and the earlier one stays marked **Superseded**. Posting or changing an answer adds a history entry. It does not launch or wake an agent.
+
+**Waiting on you** marks a finding with an unanswered question. The app bar counts active findings with questions in the selected scope. Turn on **Needs my answer** in the rail to show only those findings. Archiving drops a finding from the count but keeps its thread. Agent comments and questions show in the activity list.
+
+Card **Copy**, **Copy for agent** and findings **Export** include the conversation with options, explanations and all retained answers. Workspace `.lookover` files do not. Thread text stays in the finding even on sensitive paths, so keep credentials and other secrets out of it.
+
+Text is trimmed. Comments, text answers and Other allow up to 4,000 characters; questions allow 2,000. Supply 2–10 options for single or multiple choice. Option labels allow 120 characters and explanations allow 280. Every finding has room for 200 thread entries. Nothing is dropped to make room.
 
 ## Pane layout and chrome
 
@@ -173,18 +185,24 @@ An agent reading a finding counts as **Sent**; it never changes the reviewer not
 
 | Tool | Arguments | Permission |
 | --- | --- | --- |
-| `list_findings` | Optional `status` (`unsent`, `sent`, `taken`, `resolved`, `all`), `archive` (`active`, `archived`, `all`), `paneId`, `kind` (`element`, `general`, `all`), `query` (matches note, role, URL, selector and tag names), `limit`, `offset`. Defaults: all stages, active archive view, limit 50. | Read |
-| `get_finding` | `id`; returns finding details, including tag names in `tags`, reviewer links in `links` (`url`, optional `label` and `shortLabel`; read only), and, for findings on non-sensitive pages, the pane's tag names in `paneTags`, and available PNG as MCP image content, never a filesystem path. | Read |
+| `list_findings` | Optional `status` (`unsent`, `sent`, `taken`, `resolved`, `all`), `archive` (`active`, `archived`, `all`), `paneId`, `kind` (`element`, `general`, `all`), `query` (matches note, role, URL, selector and tags), `limit`, `offset`, `answeredSinceRead` and `unanswered`. `answeredSinceRead: true` finds answers this approval has not read. `unanswered: true` finds findings with an unanswered question. Defaults: all stages, active archive view, limit 50. | Read |
+| `get_finding` | `id`. Returns the finding, its `thread`, tag names in `tags`, and reviewer links in `links` (`url`, optional `label` and `shortLabel`). Non-sensitive findings also include pane tag names in `paneTags` and the available PNG as MCP image content, never a file path. This call records a read for each answer; `list_findings` and `get_activity` do not return answers or record their reads. | Read |
 | `get_activity` | Optional `cursor` and `limit`; returns `{events, cursor}` in sequence order. Start at `0`; pass back the returned cursor to read later events. | Read |
 | `get_workspace_info` | Optional `workspaceId`, `limit`, `offset`. Returns `{workspaces: [{id, name, info, tags?}]}` for the approved workspace or folder, including nested workspaces with no findings. `tags` lists tag names and is omitted when there are none. A requested ID must be in scope; workspace info and tags cannot be changed through MCP. | Read |
 | `take_finding` | `id` of a Sent finding. | Manage |
 | `release_finding` | `id` of a finding this agent holds. | Manage |
 | `resolve_finding` | `id`, `reply`, optional `link`. | Manage |
 | `archive_finding` | `id`; may wait for reviewer approval. | Manage |
+| `comment_on_finding` | `id`, `text`, optional `replyTo` with an earlier thread entry ID. Returns the posted `entry`. | Manage |
+| `ask_about_finding` | `id`, `text`, `type` (`single`, `multiple`, `yes-no`, `text`), optional `replyTo`. Supply `options` as `{label, explanation?, recommended?}` objects for `single` and `multiple` only. Returns the new `entry`. | Manage |
 
 Pagination limits are 1–100, defaulting to 50. List filters are applied before reading; a page of `unsent` findings returned by a request will already show Sent, and subsequent `unsent` requests should start at offset zero. Page offsets suit stable filters; activity cursors continue even when findings are filtered out of the approved scope. For CLI command syntax run `bun run lookover --help`. Use `LOOKOVER_SESSION_FILE` in an existing private directory for a multi-command workflow. That private file caches the opaque session ID, not the bearer. `LOOKOVER_AGENT_NAME` is optional. Do not commit the snippet, bearer or session file.
 
 Use `bun run lookover workspace-info` to read the same records through the CLI. Add `--workspace ID` to read one in-scope workspace or `--limit N --offset N` to page through a folder. If an ID is given, pagination does not apply. Reading workspace info does not mark any findings Sent.
+
+Use `lookover comment ID --text TEXT` or `lookover ask ID --type yes-no --text TEXT`. Both accept `--reply-to ENTRY_ID`. Use `--options '[{"label":"Save","recommended":true},{"label":"Continue"}]'` for a single-choice question. Use `lookover list --answered-since-read` to find new answers and `lookover show ID` to read one thread. `lookover list --unanswered` lists findings with questions still open. The default archive filter is active only; `--archive all` includes archived findings.
+
+`get_finding` and `lookover show` return entries as `comment`, `question` and `answer`. `replyTo` identifies an earlier entry (the question for an answer), `supersedes` identifies the previous answer, and `updatedAt` means an in-place edit. An answer's `value` carries `text`, zero-based `choices` in option order, and/or `other`. Yes/no uses `0` for Yes and `1` for No. Read receipts stay local. To get the current answer, use the last answer that replies to a question.
 
 The desktop endpoint uses the official `@modelcontextprotocol/sdk` for Streamable HTTP, tool schemas and session protocol handling, with application-owned loopback, approval and scope enforcement. It rejects Origin and browser site/destination headers and validates the exact `Host` and bearer. Guest sessions also cancel loopback requests to the agent port. Do not expose or tunnel this endpoint.
 

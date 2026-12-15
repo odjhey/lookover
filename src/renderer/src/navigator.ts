@@ -5,6 +5,7 @@ import { defaultNavigatorFilter, findNode, isFiltering, navigatorTree, nodeChild
 import { conditionExists } from '../../shared/tags'
 import { colourNames } from './library'
 import type { TagUI } from './tags'
+import { rememberThreadFocus, waitingBadge } from './threads'
 import './navigator.css'
 
 // The Navigator: an overlay tree of folders → workspaces → panes → findings with a detail card.
@@ -22,6 +23,8 @@ export interface NavigatorOptions {
   currentUrl(paneId: string): string | undefined
   decorateStatus(host: HTMLElement, finding: Finding): void
   findingLinks(finding: Finding): HTMLElement | undefined
+  findingThread(finding: Finding): HTMLElement
+  resetThreads(): void
   findingControls(finding: Finding, scope: FindingScope, locate: (finding: ElementFinding) => void): HTMLElement
   decorateCard(card: HTMLElement, finding: Finding, controls: HTMLElement): void
   rememberHistory(host: HTMLElement): void
@@ -365,6 +368,8 @@ export function createNavigator(options: NavigatorOptions): Navigator {
     const note = el('p', 'navigator-note', finding.note || 'No note yet')
     note.classList.toggle('lo-ws-muted', !finding.note)
     card.append(head, note)
+    const waiting = waitingBadge(finding)
+    if (waiting) card.append(waiting)
     const facts = el('dl', 'navigator-facts')
     const workspace = node.workspace
     fact(facts, 'Workspace', workspace ? `${workspace.folderId ? `${folderPath(state.folders, workspace.folderId)} / ` : ''}${workspace.name}` : 'Unfiled notes')
@@ -400,6 +405,7 @@ export function createNavigator(options: NavigatorOptions): Navigator {
     card.append(tags.chips(finding.tags))
     const links = options.findingLinks(finding)
     if (links) card.append(links)
+    card.append(options.findingThread(finding))
     const controls = options.findingControls(finding, findingScope(finding), target => { close(); options.locate(target) })
     if (finding.workspaceId && node.pane) {
       const workspaceId = finding.workspaceId
@@ -413,6 +419,8 @@ export function createNavigator(options: NavigatorOptions): Navigator {
 
   function renderDetail(): void {
     const focused = detail.contains(document.activeElement) ? document.activeElement?.textContent : undefined
+    const restoreThreadFocus = rememberThreadFocus(detail)
+    options.resetThreads()
     options.rememberHistory(detail)
     detail.replaceChildren()
     const found = findNode(roots, selectedKey)
@@ -485,7 +493,8 @@ export function createNavigator(options: NavigatorOptions): Navigator {
       }
     }
     detail.append(...parts)
-    if (focused) [...detail.querySelectorAll<HTMLElement>('button, summary')].find(item => item.textContent === focused)?.focus({ preventScroll: true })
+    if (restoreThreadFocus) restoreThreadFocus(detail)
+    else if (focused) [...detail.querySelectorAll<HTMLElement>('button, summary')].find(item => item.textContent === focused)?.focus({ preventScroll: true })
   }
 
   return {

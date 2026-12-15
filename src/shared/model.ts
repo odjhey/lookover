@@ -1,5 +1,6 @@
 import type { Tiling } from './tiling'
 import type { AgentCommand, AgentConfig, AgentStatus, FindingAgentFields, NoteConflictChoice, ReviewerFindingAction } from './agent-types'
+import type { HandoffThreadEntry, ReviewerThreadCommand, ThreadEntry } from './threads'
 
 export const roleColours = ['#82bdff', '#ffb37a', '#c9b3ff', '#7fdcaa', '#ff9fc6', '#f2d675'] as const
 export type RoleColour = typeof roleColours[number]
@@ -104,6 +105,7 @@ interface FindingBase extends FindingAgentFields {
   tags?: string[]
   // Omitted when empty, like `tags`.
   links?: FindingLink[]
+  thread?: ThreadEntry[]
 }
 export interface ElementFinding extends Selection, FindingBase {
   kind: 'element'
@@ -117,8 +119,9 @@ export interface GeneralFinding extends FindingBase {
   role?: string
 }
 export type Finding = ElementFinding | GeneralFinding
-// A hand-off record: tag names and links without IDs.
-export type ExportFinding = Finding extends infer F ? F extends Finding ? Omit<F, 'links'> & { links?: HandoffLink[] } : never : never
+// A hand-off uses tag names, links without IDs, and thread references by position.
+export type ExportFinding = Finding extends infer F ? F extends Finding
+  ? Omit<F, 'links' | 'thread'> & { links?: HandoffLink[]; thread?: HandoffThreadEntry[] } : never : never
 export interface ChromeState {
   sidebarHidden: boolean
   topBarHidden: boolean
@@ -226,6 +229,7 @@ export interface ReviewAPI {
   onEvent(listener: (event: ReviewEvent) => void): () => void
   changeTags(command: TagCommand): Promise<AppState>
   changeLinks(command: LinkCommand): Promise<AppState>
+  writeThread(command: ReviewerThreadCommand): Promise<AppState>
   useFindingLink(findingId: string, linkId: string, action: FindingLinkAction): Promise<void>
   copyExportPath(): Promise<void>
 }

@@ -271,6 +271,19 @@ Decisions:
 
 See [Local use](../local-use.md#navigator).
 
+## Finding threads
+
+The reviewer and approved agents need a way to discuss a finding before resolution. History remains an audit log; discussion belongs to the finding. Lookover never starts or wakes an agent after an answer. The agent checks back.
+
+- **One chronological list.** Each local entry has an ID, time, author snapshot and a `kind` of `comment`, `question` or `answer`. An optional `replyTo` points to an earlier entry in the same finding. Cards quote that entry rather than nesting it. Older findings have no thread field, and empty threads are not written.
+- **One card layout.** The rail and Navigator place the thread below tags and links. The card shows the latest three entries plus unanswered questions and questions being edited, so newer comments do not bury a request. **Show all** reveals the rest. **Add comment** and **Reply** open the same composer at the bottom. Answer controls sit directly under their question. Both cards offer the same mouse actions.
+- **A read fixes an answer in place.** Before `get_finding` returns an answer, main saves the first read time for that agent approval in the same state change as the finding read. List results, activity and hand-offs do not return the protocol's live answer entries or lock them. Until the first read the existing entry keeps its ID and time and records an edit time. After a read, only a new answer can change the decision. It points to the earlier answer with `supersedes`; no earlier answer is removed. Both changes append to history.
+- **Choices and limits.** Single choice uses radios, multiple choice uses checkboxes, and yes/no supplies fixed Yes and No choices. Choice indices are stable because agents cannot edit the options. Other is a separate text value, and it can accompany checked options for multiple choice. Only single choice can recommend an option, and a recommendation is never preselected. At 200 entries the thread refuses new entries without dropping old ones; an unread answer can still change in place. The shared schemas trim and bound text, and main enforces references and the thread size.
+- **Scope and waiting.** Comments and questions reuse the finding read scope and the existing Manage and Pause checks. They do not require a claim or change its stage. Badge counts apply to active findings in the rail scope, not individual questions, and ignore other rail filters. Archived discussions remain readable. The per-approval unread filter checks all retained answers, including superseded ones an agent has not read.
+- **Two kinds of sharing.** Finding hand-offs use author names, answer labels and numbered thread references, not local thread IDs or read receipts. Markdown keeps the conversation in its plain-text JSON block. Thread prose and markup stay literal and are kept on sensitive paths, like the finding note. Version 1 `.lookover` files do not take threads, history or agent data; imported findings start unsent and have no conversation.
+
+See [Local use](../local-use.md#finding-threads).
+
 ## Workspace files
 
 The operator asked for Postman-style sharing: one file that a reviewer can send to a peer, containing a workspace or a folder tree with pane setup, layout, saved links and Info. Session names and colours carry over, but browser partitions and logins never do. Findings and screenshots are optional and off by default. Reviewer-written text is exported as written; Lookover does not scan it for secrets.

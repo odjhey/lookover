@@ -6,6 +6,7 @@ const api: ReviewAPI = {
   changeWorkspace: (command, revision) => ipcRenderer.invoke('review:change-workspace', command, revision),
   changeTags: command => ipcRenderer.invoke('review:tags', command),
   changeLinks: command => ipcRenderer.invoke('review:links', command),
+  writeThread: command => ipcRenderer.invoke('review:thread', command),
   useFindingLink: (findingId, linkId, action) => ipcRenderer.invoke('review:finding-link', findingId, linkId, action),
   exportWorkspaceFile: (scope, includeFindings) => ipcRenderer.invoke('review:workspace-file:export', scope, includeFindings),
   previewImport: () => ipcRenderer.invoke('review:workspace-file:preview'),

@@ -4,6 +4,7 @@ import { roleColours, type AppState, type ElementFinding, type ExportFinding, ty
 import { blankWorkspace, DEFAULT_WORKSPACE_ID } from './library'
 import { handoffLinks } from './links'
 import { emptyTagRegistry, tagNames } from './tags'
+import { handoffThread } from './threads'
 import { defaultWorkspaceChord } from './workspace'
 
 export const defaultSensitivePaths = [
@@ -112,7 +113,8 @@ export function redactSensitiveFinding<F extends ElementFinding | Extract<Export
     ...(finding.archivedAt ? { archivedAt: finding.archivedAt } : {}),
     ...(finding.tags ? { tags: finding.tags } : {}),
     // Reviewer-written, like the note.
-    ...(finding.links ? { links: finding.links } : {})
+    ...(finding.links ? { links: finding.links } : {}),
+    ...(finding.thread ? { thread: finding.thread } : {})
   } as F
 }
 
@@ -135,7 +137,7 @@ export function prepareExport(findings: Finding[], workspaces: Workspace[], regi
   const exportedPanes: ExportPane[] = []
   const records = findings.map((original): ExportFinding => {
     const finding = original.kind === 'element' ? redactSensitiveFinding(original) : original
-    const { paneSnapshot, tags: tagIds, links, ...record } = finding
+    const { paneSnapshot, tags: tagIds, links, thread, ...record } = finding
     if (finding.paneId) {
       const owner = finding.workspaceId === null ? undefined : owners.get(finding.workspaceId)
       const pane = owner?.panes.find(pane => pane.id === finding.paneId)
@@ -149,7 +151,9 @@ export function prepareExport(findings: Finding[], workspaces: Workspace[], regi
     }
     const names = tagNames(registry, tagIds)
     const handoff = handoffLinks(links)
-    return { ...record, ...(names.length ? { tags: names } : {}), ...(handoff ? { links: handoff } : {}) }
+    const conversation = handoffThread(thread)
+    return { ...record, ...(names.length ? { tags: names } : {}), ...(handoff ? { links: handoff } : {}),
+      ...(conversation ? { thread: conversation } : {}) }
   })
   return { findings: records, panes: exportedPanes }
 }

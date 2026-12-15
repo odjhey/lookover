@@ -56,7 +56,7 @@ All findings have `id`, `workspaceId`, `kind`, `note`, `timestamp` and boolean `
 
 `links` holds up to 20 reviewer links as `{ url, label? }`, with the same rules as **Add link…**: HTTP(S) only, no username or password, normalised URLs, labels up to 120 characters and no URL twice. The agent's resolve link is not a reviewer link and is not written. Import gives each link a new ID.
 
-The manifest does not store sent times, agent replies, the agent's resolve link, history, or local capture paths. Import assigns a new ID to every record, preserves notes and archive flags, and starts findings unsent. The original archive time is not carried over.
+The manifest does not store finding threads (comments, questions, answers or reads), sent times, agent replies, the agent's resolve link, history, or local capture paths. Import assigns a new ID to every record, preserves notes and archive flags, and starts findings unsent with no thread. The original archive time is not carried over. To share a thread, use card **Copy**, **Copy for agent** or the findings batch **Export** instead.
 
 ## Limits and compatibility
 

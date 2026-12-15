@@ -23,6 +23,7 @@ Product authority: [docs/product/intent.md](docs/product/intent.md). Read it bef
 - `bun run typecheck` — TypeScript checks.
 - `bun run test` — unit tests for selectors, sensitivity, state migration, filtering/export, tags, links, the Navigator tree and inline note placement.
 - `bun run e2e` — run the built app against an ephemeral loopback fixture using temporary user data. Covers sessions, HTTP authentication, inline notes, copy/export, archive, tags, links on notes, the Navigator, guest-area ratios, role colours, zen and layout changes without reloading guests. Saves fixture screenshots in `/tmp/lookover-slice5/`, HTTP authentication screenshots in `/tmp/lookover-basic-auth/`, tag screenshots in `/tmp/lookover-tags/`, link screenshots in `/tmp/lookover-note-links/` and Navigator screenshots in `/tmp/lookover-navigator/`. Pass `--tags`, `--links` or `--navigator` to run only the tag, link or Navigator proof. The link proof stubs `shell.openExternal` in main, so it never opens a real browser. Run `build` first.
+  Pass `--threads` for the finding thread proof and screenshots in `/tmp/lookover-threads/`.
   On a 1440×900 macOS display, the e2e's temporary app uses simple fullscreen to obtain a true 1440×900 content viewport rather than losing 25px to the menu bar.
 
 ## Entry points
@@ -38,6 +39,7 @@ Product authority: [docs/product/intent.md](docs/product/intent.md). Read it bef
 - `src/renderer/src/tags.ts` — tag chips, picker, filter popover and Tags manager.
 - `src/shared/links.ts` — link URL and label rules, GitHub and Linear short labels, chip text and hand-off shape; main applies every link change through it.
 - `src/renderer/src/links.ts` — link chips, **Add link…** dialog and the chip context menu.
+- `src/shared/threads.ts` — finding thread commands, validation, answer read locks and export shape; `src/renderer/src/threads.ts` shares the thread card between the rail and Navigator.
 - `tests/e2e.ts` — cookie-session fixture and complete local review/export proof.
 
 Storage and operating notes: [docs/local-use.md](docs/local-use.md).

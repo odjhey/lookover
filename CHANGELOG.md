@@ -16,6 +16,9 @@ All notable changes to Lookover are recorded here. The format follows [Keep a Ch
 - Card **Copy**, **Copy for agent**, **Export** and agent reads include each link's URL, label and short label. Agents can read links but cannot change them.
 - Import and export `.lookover` workspace and folder files from the Library. Preview imports before creating copies with fresh, signed-out sessions. Export findings and screenshots only when selected. Workspace, pane and finding tags travel by name and merge with your tags on import; the preview lists any tag an exclusive namespace drops. Finding links and page addresses carry over as stored.
 - **Navigator** in the app bar and the workspace switcher shows folders, workspaces, panes and findings as a tree, with **Workspace notes**, **Removed panes** and **Unfiled notes** groups and a count on every item. Filter it by archive state, status and tag; a pane or workspace tag matches the findings under it. Select an item for a large detail card with the full note, screenshot, page details, tags, links, status and history, and the same actions as the findings rail. **Go to pane** and **Locate** close the Navigator and act in the workspace. Open pages stay live underneath.
+- Finding threads on rail and Navigator cards. Reviewers can comment and reply; approved agents with **Read and manage** can also ask single-choice, multiple-choice, yes/no and free-text questions. Reviewers can change an answer in place until an agent reads it. Later changes leave the earlier answer marked **Superseded**.
+- **Waiting on you** badge and count, **Needs my answer** filter, and agent activity entries for new comments and questions.
+- MCP `comment_on_finding` and `ask_about_finding`, CLI `comment` and `ask`, and filters for unanswered questions and answers an agent has not read. Finding copies and JSON and Markdown batch exports include threads. `.lookover` files omit them.
 
 ### Changed
 

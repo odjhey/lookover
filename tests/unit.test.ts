@@ -6,12 +6,12 @@ import { chromeSchema, stateSchema } from '../src/shared/schema'
 
 const { workspaces: _workspaces, folders: _folders, activeWorkspaceId: _active, liveWorkspaceIds: _live, ...legacyState } = initialState()
 
-const finding: ElementFinding = {
+const finding = {
   kind: 'element', id: 'test', workspaceId: DEFAULT_WORKSPACE_ID, paneId: 'admin', role: 'Admin', url: 'http://localhost/settings', title: 'Settings',
   selector: '#save', tag: 'button', text: 'Save', attrs: { id: 'save', role: 'button' },
   bbox: { x: 1, y: 2, width: 50, height: 30 }, viewport: { width: 600, height: 800 },
   timestamp: '2026-12-04T00:00:00.000Z', note: 'Use clearer copy', screenshot: '01-admin-button.png'
-}
+} satisfies ElementFinding
 describe('selectors', () => {
   test('uses nearest stable identifier with descendant path', () => {
     expect(buildSelector([{ tag: 'div', id: 'root', nth: 1 }, { tag: 'button', nth: 2 }])).toBe('#root > button:nth-of-type(2)')
@@ -41,13 +41,13 @@ describe('sensitive paths', () => {
     expect(isSensitive('not a URL', [])).toBe(true)
   })
   test('recovery container text, attributes and reset-token URLs never reach state or export', () => {
-    const legacy: ElementFinding = {
+    const legacy = {
       ...finding, id: '7fb965d6-9ce0-48a0-afc6-89a5f08bc606',
       tag: 'div', selector: '#recovery-codes',
       url: 'https://example.test/recovery-codes?reset_token=SYNTHETIC-RESET-TOKEN#SYNTHETIC-FRAGMENT',
       text: 'SYNTHETIC-RECOVERY-CODE-ONE SYNTHETIC-RECOVERY-CODE-TWO',
       attrs: { 'aria-label': 'SYNTHETIC-ATTRIBUTE-SECRET' }, screenshot: 'skipped: sensitive path'
-    }
+    } satisfies ElementFinding
     const minimal = redactSensitiveFinding(legacy)
     const state = stateSchema.parse({ ...initialState(), findings: [legacy] })
     expect(state.findings[0]).toEqual({ ...minimal, paneSnapshot: { id: 'admin', label: 'Admin', context: '' } })
@@ -193,7 +193,7 @@ test('defaults legacy profiles without panes to an empty split tree and rejects 
 
 describe('slice two export and migration', () => {
   const pane: Pane = { id: 'admin', label: 'Current admin', startUrl: 'http://localhost/', session: 'admin', width: 'fill', context: 'current context' }
-  const general: GeneralFinding = { kind: 'general', id: 'general', workspaceId: DEFAULT_WORKSPACE_ID, note: 'General observation', timestamp: finding.timestamp }
+  const general = { kind: 'general', id: 'general', workspaceId: DEFAULT_WORKSPACE_ID, note: 'General observation', timestamp: finding.timestamp } satisfies GeneralFinding
 
   test('migrates legacy panes and findings including sent time', () => {
     const { kind: _kind, workspaceId: _owner, ...oldFinding } = finding

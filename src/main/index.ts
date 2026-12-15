@@ -14,6 +14,7 @@ import { pathsSchema } from '../shared/element-schema'
 import { batchIdsSchema, chromeSchema, findingLinkActionSchema, findingScopeSchema, linkCommandSchema, panesSchema, parseTiling, selectionSchema, sessionNameSchema, sessionTargetSchema, stateSchema, tagCommandSchema, workspaceCommandSchema, workspaceSizeSchema } from '../shared/schema'
 import { applyLinkCommand, linkUrl } from '../shared/links'
 import { applyTagCommand, tagNames } from '../shared/tags'
+import { reviewerThreadCommand, writeThread } from '../shared/threads'
 import { addTile, retainTiles, type Tiling } from '../shared/tiling'
 import { guestWorkspaceKeys } from '../shared/workspace'
 import { registerWorkspaceFiles } from './workspace-file-ipc'
@@ -657,6 +658,15 @@ async function start(): Promise<void> {
   handle('review:links', async value => {
     const next = applyLinkCommand(state, linkCommandSchema.parse(value), randomUUID)
     return next === state ? state : persist(next)
+  })
+  handle('review:thread', async value => {
+    const command = reviewerThreadCommand.parse(value)
+    const finding = state.findings.find(item => item.id === command.findingId)
+    if (!finding) throw new Error('Finding no longer exists.')
+    const at = new Date().toISOString()
+    const reviewer = { kind: 'reviewer' } as const
+    const { thread, action } = writeThread(finding.thread ?? [], command, reviewer, at, randomUUID)
+    return persist(recordFindingChanges(state, new Set([finding.id]), { action, thread }, reviewer, at))
   })
   handle('review:finding-link', async (findingId, linkId, rawAction) => {
     const action = findingLinkActionSchema.parse(rawAction)

@@ -28,7 +28,7 @@ type Activity = { events: (FindingEvent & { findingId: string })[]; cursor: numb
 type FindingResult = { finding: AgentFinding }
 type WorkspaceInfoResult = { workspaces: WorkspaceInfo[] }
 const readTools = ['get_activity', 'get_finding', 'get_workspace_info', 'list_findings']
-const tools = ['archive_finding', ...readTools, 'release_finding', 'resolve_finding', 'take_finding']
+const tools = ['archive_finding', 'ask_about_finding', 'comment_on_finding', ...readTools, 'release_finding', 'resolve_finding', 'take_finding']
 const pngHeader = '89504e470d0a1a0a'
 
 // Use Node HTTP for boundary checks, so Host is the supplied header and there is no proxy or redirect.

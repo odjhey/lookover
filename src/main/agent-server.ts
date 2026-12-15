@@ -13,6 +13,7 @@ import { agentFinding } from '../shared/agent-view'
 import { folderWorkspaces, inScope } from '../shared/library'
 import type { AppState, ElementFinding, Finding } from '../shared/model'
 import { tagNames } from '../shared/tags'
+import { commentInput, questionInput, hasUnreadAnswer, hasUnansweredQuestion, writeThread, type AgentThreadCommand } from '../shared/threads'
 
 const gateway = '127.0.0.1'
 const mcpPath = '/mcp'
@@ -440,6 +441,8 @@ export class AgentServer {
         status: z.enum(['unsent', 'sent', 'taken', 'resolved', 'all']).default('all'),
         archive: z.enum(['active', 'archived', 'all']).default('active'), paneId: z.string().max(80).optional(),
         kind: z.enum(['element', 'general', 'all']).default('all'), query: z.string().max(500).optional(),
+        answeredSinceRead: z.boolean().optional().describe('Only findings with answers this approval has not read.'),
+        unanswered: z.boolean().optional().describe('Only findings with at least one unanswered question.'),
         limit, offset: agentCursorSchema.default(0)
       })
     }, args => this.effects.serial(async () => {
@@ -449,6 +452,8 @@ export class AgentServer {
         const { stage, archived } = findingState(item)
         if ((args.status !== 'all' && args.status !== stage) || (args.archive !== 'all' && archived !== (args.archive === 'archived')) ||
             (args.kind !== 'all' && args.kind !== item.kind)) return false
+        if ((args.answeredSinceRead && !hasUnreadAnswer(item, peer.connection.id)) ||
+            (args.unanswered && !hasUnansweredQuestion(item))) return false
         if (!query && args.paneId === undefined) return true
         const record = agentFinding(state, item)
         if (args.paneId !== undefined && (!('paneId' in record) || record.paneId !== args.paneId)) return false
@@ -461,7 +466,7 @@ export class AgentServer {
       return result({ findings: next.findings.filter(item => ids.has(item.id)).map(item => agentFinding(next, item)) })
     }))
     mcp.registerTool('get_finding', {
-      description: 'Read one finding with its permitted PNG image. Marks the finding Sent if not already sent.',
+      description: 'Read one finding, its thread and its permitted PNG. Marks the finding Sent and records your read of each answer.',
       inputSchema: z.strictObject(findingId)
     }, ({ id }) => this.effects.serial(async () => {
       const state = this.requirePeer(peer)
@@ -469,10 +474,16 @@ export class AgentServer {
       const view = agentFinding(state, item)
       const png = item.kind === 'element' && 'screenshot' in view && view.screenshot === 'available' ? await this.effects.screenshot(item) : undefined
       this.requirePeer(peer)
-      const next = await this.apply(peer, state, new Set([id]), { action: 'read' })
-      const finding = agentFinding(next, this.scopeFinding(peer, next, id))
-      return result({ finding: !png && 'screenshot' in finding && finding.screenshot === 'available'
-        ? { ...finding, screenshot: 'unavailable' } : finding }, png)
+      const next = await this.apply(peer, state, new Set([id]), { action: 'read', includeThread: true })
+      const current = this.scopeFinding(peer, next, id)
+      const finding = agentFinding(next, current)
+      const thread = current.thread?.map(entry => {
+        if (entry.kind !== 'answer') return entry
+        const { reads: _reads, ...visible } = entry
+        return visible
+      }) ?? []
+      return result({ finding: { ...finding, thread, ...(!png && 'screenshot' in finding && finding.screenshot === 'available'
+        ? { screenshot: 'unavailable' } : {}) } }, png)
     }))
     mcp.registerTool('get_activity', {
       description: 'Get scoped finding history after an activity cursor, oldest first. Pass the returned cursor to get the next page.',
@@ -499,6 +510,23 @@ export class AgentServer {
       }) })
     }))
     if (peer.connection.permission === 'read') return
+    const post = (id: string, command: AgentThreadCommand) => this.effects.serial(async () => {
+      const state = this.requirePeer(peer, true)
+      const item = this.scopeFinding(peer, state, id)
+      const at = now()
+      const { thread, entry, action } = writeThread(item.thread ?? [], command, { kind: 'agent', name: peer.connection.name }, at, randomUUID)
+      const next = recordFindingChanges(state, new Set([id]), { action, thread }, { kind: 'agent', agent: identity(peer.connection) }, at)
+      await this.effects.commit(next)
+      return result({ entry })
+    })
+    mcp.registerTool('comment_on_finding', {
+      description: 'Append a plain-text comment to a finding. Optionally reply to an earlier thread entry by its ID.',
+      inputSchema: commentInput.extend(findingId)
+    }, ({ id, ...args }) => post(id, { ...args, kind: 'comment' }))
+    mcp.registerTool('ask_about_finding', {
+      description: 'Append a question for the reviewer. Single and multiple choice take 2–10 options. Yes/no and text take no options. Choice questions also offer Other.',
+      inputSchema: questionInput.safeExtend(findingId)
+    }, ({ id, ...args }) => post(id, { ...args, kind: 'question' }))
     const manage = (id: string, change: FindingChange, expected?: string) => this.effects.serial(async () => {
       const state = this.requirePeer(peer, true)
       const item = this.scopeFinding(peer, state, id)

@@ -1,5 +1,6 @@
 import type { FindingActor, FindingChange, FindingEvent, FindingStage, FindingState, NoteConflictChoice } from './agent-types'
 import type { AppState, Finding } from './model'
+import { markAnswersRead } from './threads'
 
 export function findingStage(finding: Finding): FindingStage {
   if (finding.resolution) return 'resolved'
@@ -23,8 +24,9 @@ export function changeFinding(finding: Finding, change: FindingChange, actor: Fi
   const next = { ...finding }
   switch (change.action) {
     case 'read':
-      if (!agent) refuse()
+      if (!agent) return refuse()
       if (before.stage === 'unsent') next.sentAt = at
+      if (change.includeThread && finding.thread) next.thread = markAnswersRead(finding.thread, agent.id, at)
       break
     case 'send':
       if (agent) refuse()
@@ -59,6 +61,12 @@ export function changeFinding(finding: Finding, change: FindingChange, actor: Fi
     case 'restore':
       if (agent || !before.archived) refuse()
       delete next.archivedAt
+      break
+    case 'comment':
+    case 'question':
+    case 'answer':
+    case 'changeAnswer':
+      next.thread = change.thread
       break
   }
   const event: FindingEvent = { sequence, at, actor, action: change.action, before, after: findingState(next) }

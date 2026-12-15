@@ -16,6 +16,8 @@ import { createNavigator } from './navigator'
 import { createTagUI } from './tags'
 import { conditionExists, matchesTags, sortByNamespace } from '../../shared/tags'
 import { linkDisplay } from '../../shared/links'
+import { needsMyAnswer } from '../../shared/threads'
+import { createThreadCards, rememberThreadFocus, waitingBadge } from './threads'
 
 declare global { interface Window { review: ReviewAPI } }
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
@@ -373,6 +375,8 @@ const library = createLibrary({
   openNavigator: () => navigatorUI.open(),
   tags: tagUI
 })
+const railThreads = createThreadCards(api.writeThread, applyState)
+const navigatorThreads = createThreadCards(api.writeThread, applyState)
 const navigatorUI = createNavigator({
   getState: () => state,
   tags: tagUI,
@@ -384,6 +388,8 @@ const navigatorUI = createNavigator({
   },
   decorateStatus: agents.decorateStatus,
   findingLinks: linkUI.row,
+  findingThread: navigatorThreads.render,
+  resetThreads: navigatorThreads.reset,
   findingControls,
   decorateCard: agents.decorateCard,
   rememberHistory: agents.rememberHistory,
@@ -1496,6 +1502,7 @@ function openActivityFinding(finding: Finding): void {
   $<HTMLSelectElement>('filter-kind').value = 'all'
   $<HTMLSelectElement>('filter-pane').value = ''
   $<HTMLSelectElement>('filter-archive').value = finding.archivedAt ? 'archived' : 'active'
+  $<HTMLInputElement>('filter-needs-answer').checked = false
   tagFilter = []
   renderTagControls()
   setFindingScope(finding.workspaceId ? { kind: 'workspace', id: finding.workspaceId } : { kind: 'unfiled' }, true)
@@ -1514,8 +1521,9 @@ $('filter-scope').addEventListener('change', () => {
 function shownFindings(): Finding[] {
   const current = filter()
   const status = $<HTMLSelectElement>('filter-status').value as Parameters<typeof matchesStage>[1]
+  const waiting = $<HTMLInputElement>('filter-needs-answer').checked
   return scopedFindings.filter(finding => matchesStage(finding, status) && matchesFinding(finding, current) &&
-    matchesTags(state.tagRegistry, finding.tags, tagFilter))
+    (!waiting || needsMyAnswer(finding)) && matchesTags(state.tagRegistry, finding.tags, tagFilter))
 }
 function renderTagControls(): void {
   const registry = state.tagRegistry
@@ -1553,6 +1561,11 @@ function renderPaneFilter(): void {
 function renderBulk(): void {
   const unsent = findingsToSend(scopedFindings).length
   for (const id of ['count', 'count-collapsed', 'findings-toggle-count', 'zen-count']) $(id).textContent = String(unsent)
+  let waiting = 0
+  for (const finding of scopedFindings) if (needsMyAnswer(finding)) waiting++
+  const badge = $('findings-waiting-count')
+  badge.hidden = waiting === 0
+  badge.textContent = `${waiting} waiting on you`
   $('selection-count').textContent = `${selected.size} selected`
   $('selection-count').title = 'Selection includes findings hidden by filters.'
   const sendCount = selected.size || unsent
@@ -1582,6 +1595,8 @@ function renderQueue(): void {
   }
   renderBulk()
   const queue = $('queue')
+  const restoreThreadFocus = rememberThreadFocus(queue)
+  railThreads.reset()
   const focused = document.activeElement?.closest<HTMLElement>('article[data-finding-id]')
   const focusedId = focused && queue.contains(focused) ? focused.dataset.findingId : undefined
   const focusedControl = focusedId ? document.activeElement?.textContent : undefined
@@ -1633,6 +1648,8 @@ function renderQueue(): void {
     const note = document.createElement('p')
     note.textContent = finding.note || 'No note yet'
     card.append(heading, note)
+    const waiting = waitingBadge(finding)
+    if (waiting) card.append(waiting)
     if (finding.kind === 'element') {
       const context = document.createElement('p')
       context.className = 'context'
@@ -1669,6 +1686,7 @@ function renderQueue(): void {
     card.append(tagUI.chips(finding.tags))
     const links = linkUI.row(finding)
     if (links) card.append(links)
+    card.append(railThreads.render(finding))
     const controls = findingControls(finding, cardScope)
     agents.decorateCard(card, finding, controls)
     card.append(controls)
@@ -1702,11 +1720,12 @@ function renderQueue(): void {
       group.count.textContent = String(++group.total)
       group.host.append(card)
     } else $('queue').append(card)
-    if (finding.id === focusedId && focusedControl !== undefined) {
+    if (!restoreThreadFocus && finding.id === focusedId && focusedControl !== undefined) {
       const target = Array.from(card.querySelectorAll<HTMLElement>('button, summary, input')).find(item => item.textContent === focusedControl)
       target?.focus({ preventScroll: true })
     }
   }
+  restoreThreadFocus?.(queue)
   $('export-result').hidden = !state.lastExport
   $('export-path').textContent = state.lastExport
   $('export-path').title = state.lastExport ?? ''
@@ -2218,7 +2237,7 @@ $('sensitive-form').addEventListener('submit', event => {
 })
 $('filter-tags').addEventListener('click', () => tagUI.openFilter($('filter-tags'), 'Filter findings by tag', () => tagFilter, setTagFilter))
 $('manage-tags').addEventListener('click', () => tagUI.openManager())
-for (const id of ['filter-pane', 'filter-archive', 'filter-status', 'filter-kind', 'filter-search', 'filter-sort']) {
+for (const id of ['filter-pane', 'filter-archive', 'filter-status', 'filter-kind', 'filter-search', 'filter-sort', 'filter-needs-answer']) {
   $(id).addEventListener(id === 'filter-search' ? 'input' : 'change', renderQueue)
 }
 $('select-shown').addEventListener('click', () => { for (const finding of shownFindings()) selected.add(finding.id); renderQueue() })

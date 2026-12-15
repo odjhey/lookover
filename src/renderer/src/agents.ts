@@ -8,7 +8,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getEl
 const stageLabels: Record<FindingStage, string> = { unsent: 'Not sent', sent: 'Sent', taken: 'Taken', resolved: 'Resolved' }
 const eventLabels: Record<FindingEvent['action'], string> = {
   read: 'Read', send: 'Sent', take: 'Took', release: 'Released', resolve: 'Resolved', archive: 'Archived',
-  reopen: 'Reopened', takeBack: 'Took back', restore: 'Restored'
+  reopen: 'Reopened', takeBack: 'Took back', restore: 'Restored',
+  comment: 'Commented', question: 'Asked a question', answer: 'Answered', changeAnswer: 'Changed an answer'
 }
 const actionLabels = { reopen: 'Reopen', takeBack: 'Take back', restore: 'Restore' } satisfies Record<ReviewerFindingAction, string>
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
@@ -54,6 +55,10 @@ function stageLabel(state: FindingState): string {
 }
 function stateChanged(event: FindingEvent): boolean {
   return event.before.stage !== event.after.stage || event.before.archived !== event.after.archived
+}
+function isChange(event: FindingEvent): boolean {
+  return stateChanged(event) || event.action === 'comment' || event.action === 'question' ||
+    event.action === 'answer' || event.action === 'changeAnswer'
 }
 function transition(event: FindingEvent): string {
   return stateChanged(event) ? `${stageLabel(event.before)} → ${stageLabel(event.after)}` : 'No state change'
@@ -249,7 +254,7 @@ export function createAgentUI(opts: {
       for (const event of finding.history ?? []) {
         if (event.actor.kind !== 'agent') continue
         anyAgentHistory = true
-        if (event.sequence > seen && stateChanged(event)) fresh++
+        if (event.sequence > seen && isChange(event)) fresh++
       }
       const event = showArchiveNotice && finding.archivedAt ? finding.history?.findLast(entry => entry.action === 'archive') : undefined
       if (event?.actor.kind === 'agent' && (!archived || event.sequence > archived.event.sequence))
@@ -301,7 +306,7 @@ export function createAgentUI(opts: {
         if (event.actor.kind === 'agent') actors.set(event.actor.agent.id, event.actor.agent.name)
         else actors.set('reviewer', 'You')
         if (activityPeriod.value === 'since' && event.sequence <= seen || activityPeriod.value === 'today' && Date.parse(event.at) < midnight) continue
-        if (activityChanges.checked && !stateChanged(event)) continue
+        if (activityChanges.checked && !isChange(event)) continue
         options.push({ finding, event, undo: event === actionable ? undo : undefined })
       }
     }
@@ -510,7 +515,7 @@ export function createAgentUI(opts: {
       const session = sessions.get(event.actor.agent.id)
       if (!session || event.at < session.since) continue
       if (event.action === 'read') session.reads++
-      if (stateChanged(event)) {
+      if (isChange(event)) {
         session.changes++
         if (!session.last || event.sequence > session.last.sequence) session.last = event
       }
@@ -657,8 +662,8 @@ export function createAgentUI(opts: {
   }
   function updateApprovalPermission(): void {
     $('agent-approval-detail').textContent = approvalPermission.value === 'read'
-      ? 'Read workspace info and findings, including saved screenshots.'
-      : 'Read workspace info, findings and screenshots, and take, release, resolve or archive findings.'
+      ? 'Read workspace info and findings, including threads and saved screenshots.'
+      : 'Read workspace info and findings, comment, ask questions, and take, release, resolve or archive findings.'
   }
   function approve(): void {
     if (!activePrompt || isLoss(activePrompt) || activePrompt.kind !== 'connect') return

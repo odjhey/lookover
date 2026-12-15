@@ -945,7 +945,8 @@ export function createLibrary(options: LibraryOptions): {
     const count = inScope(getState(), scope).length
     choice.append(include, el('span', '', `Include findings and screenshots (${countText(count, 'finding')})`))
     form.append(el('strong', 'lo-ws-file-name', name), el('p', 'lo-ws-caption', 'Always included'), included, choice,
-      el('p', 'lo-ws-warning', 'Page addresses, pane context, workspace info and notes are exported as written; logins are never exported.'))
+      el('p', 'lo-ws-warning', 'Page addresses, pane context, workspace info and notes are exported as written.'),
+      el('p', 'lo-ws-warning', 'Not included: logins, finding threads, agent data or history.'))
     surface.body.append(form)
     accept(surface, form, 'Choose save location…', () => {
       let saved: string | null = null

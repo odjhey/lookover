@@ -4,14 +4,19 @@ import { open, rename, rm, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { agentLinkSchema, agentNameSchema, agentReplySchema, agentScopeSchema } from '../src/shared/agent-schema'
+import { commentInput, questionInput } from '../src/shared/threads'
 
 const usage = `Usage: bun run lookover <command>
   list [--status unsent|sent|taken|resolved|all] [--archive active|archived|all]
        [--pane ID] [--kind element|general|all] [--query TEXT] [--limit N] [--offset N]
+       [--answered-since-read] [--unanswered]
   show ID [--png]                  Include screenshot as screenshot.{mimeType,data} (base64)
   workspace-info [--workspace ID] [--limit N] [--offset N]
   take ID | release ID | archive ID
   resolve ID --reply TEXT [--link URL]
+  comment ID --text TEXT [--reply-to ENTRY_ID]
+  ask ID --type single|multiple|yes-no|text --text TEXT [--options JSON] [--reply-to ENTRY_ID]
+       --options is an array of {label, explanation?, recommended?} objects
   activity [--cursor N] [--limit N]
 
 Set LOOKOVER_URL and LOOKOVER_SECRET from More > Agents. Set LOOKOVER_SESSION_FILE
@@ -20,18 +25,22 @@ multi-command workflow). LOOKOVER_AGENT_NAME defaults to Lookover CLI.`
 
 const tools = {
   list: 'list_findings', show: 'get_finding', take: 'take_finding', release: 'release_finding',
-  resolve: 'resolve_finding', archive: 'archive_finding', activity: 'get_activity', 'workspace-info': 'get_workspace_info'
+  resolve: 'resolve_finding', archive: 'archive_finding', activity: 'get_activity', 'workspace-info': 'get_workspace_info',
+  comment: 'comment_on_finding', ask: 'ask_about_finding'
 } as const
 
 type Command = keyof typeof tools
 const options = {
   status: { type: 'string' }, archive: { type: 'string' }, pane: { type: 'string' }, kind: { type: 'string' },
   query: { type: 'string' }, limit: { type: 'string' }, offset: { type: 'string' }, cursor: { type: 'string' },
-  reply: { type: 'string' }, link: { type: 'string' }, png: { type: 'boolean' }, workspace: { type: 'string' }
+  reply: { type: 'string' }, link: { type: 'string' }, png: { type: 'boolean' }, workspace: { type: 'string' },
+  text: { type: 'string' }, type: { type: 'string' }, options: { type: 'string' }, 'reply-to': { type: 'string' },
+  'answered-since-read': { type: 'boolean' }, unanswered: { type: 'boolean' }
 } as const
 const allowed: Record<Command, readonly (keyof typeof options)[]> = {
-  list: ['status', 'archive', 'pane', 'kind', 'query', 'limit', 'offset'], activity: ['cursor', 'limit'],
+  list: ['status', 'archive', 'pane', 'kind', 'query', 'limit', 'offset', 'answered-since-read', 'unanswered'], activity: ['cursor', 'limit'],
   'workspace-info': ['workspace', 'limit', 'offset'],
+  comment: ['text', 'reply-to'], ask: ['text', 'reply-to', 'type', 'options'],
   show: ['png'], resolve: ['reply', 'link'], take: [], release: [], archive: []
 }
 const choices: Record<string, readonly string[]> = {
@@ -53,6 +62,8 @@ function parseCommand(args: string[]) {
   const params: Record<string, unknown> = wantId ? { id: positionals[0].trim() } : {}
   for (const [key, value] of Object.entries(values)) {
     if (!allowed[command].includes(key as keyof typeof options)) throw new Error(`--${key} is not valid for ${command}.`)
+    if (key === 'answered-since-read') params.answeredSinceRead = value
+    if (key === 'unanswered') params.unanswered = value
     if (typeof value !== 'string') continue
     const trimmed = value.trim()
     if (!trimmed) throw new Error(`--${key} must not be empty.`)
@@ -70,6 +81,10 @@ function parseCommand(args: string[]) {
     } else if (key === 'workspace') {
       if (!agentScopeSchema.shape.id.safeParse(trimmed).success) throw new Error('Use a workspace ID from lookover workspace-info.')
       params.workspaceId = trimmed
+    } else if (key === 'reply-to') {
+      params.replyTo = trimmed
+    } else if (key === 'options') {
+      try { params.options = JSON.parse(trimmed) } catch { throw new Error('--options must be a JSON array.') }
     } else {
       if (key === 'pane' && trimmed.length > 80) throw new Error('--pane must be at most 80 characters.')
       if (key === 'query' && trimmed.length > 500) throw new Error('--query must be at most 500 characters.')
@@ -77,6 +92,14 @@ function parseCommand(args: string[]) {
     }
   }
   if (command === 'resolve' && !params.reply) throw new Error('resolve requires --reply TEXT.')
+  if (command === 'comment' || command === 'ask') {
+    const { id, ...input } = params
+    if (!input.text) throw new Error(`${command} requires --text TEXT.`)
+    if (command === 'ask' && !input.type) throw new Error('ask requires --type single|multiple|yes-no|text.')
+    const parsed = (command === 'ask' ? questionInput : commentInput).safeParse(input)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    return { tool: tools[command], params: { id, ...parsed.data }, png: false }
+  }
   return { tool: tools[command], params, png: values.png }
 }
 
